@@ -19,6 +19,16 @@ describe PgQuery, '#filter_columns' do
     expect(filter_columns(query)).to match_array [['x', 'y'], ['x', 'z'], [nil, 'b']]
   end
 
+  it 'traverses into FROM subselects' do
+    query = 'SELECT * FROM (SELECT * FROM x WHERE x.y = $1 AND x.z = 1) a'
+    expect(filter_columns(query)).to match_array [['x', 'y'], ['x', 'z']]
+  end
+
+  it 'traverses into FROM subselects nested in a JOIN' do
+    query = 'SELECT * FROM x JOIN (SELECT * FROM y WHERE y.b = $1) a ON a.id = x.id'
+    expect(filter_columns(query)).to match_array [['y', 'b'], ['a', 'id'], ['x', 'id']]
+  end
+
   it 'recognizes boolean tests' do
     expect(filter_columns('SELECT * FROM x WHERE x.y IS TRUE AND x.z IS NOT FALSE')).to eq [['x', 'y'], ['x', 'z']]
   end

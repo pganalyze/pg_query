@@ -24,10 +24,7 @@ module PgQuery
             when :SETOP_NONE
               if statement.select_stmt.from_clause
                 # FROM subselects
-                statement.select_stmt.from_clause.each do |item|
-                  next unless item['RangeSubselect']
-                  statements << item['RangeSubselect']['subquery']
-                end
+                statements += subselects_from_from_clause(statement.select_stmt.from_clause)
 
                 # JOIN ON conditions
                 condition_items += conditions_from_join_clauses(statement.select_stmt.from_clause)
@@ -91,6 +88,26 @@ module PgQuery
     end
 
     protected
+
+    # Collects the subqueries of the RangeSubselect items in a FROM clause,
+    # including those nested inside a JOIN tree.
+    def subselects_from_from_clause(from_clause)
+      subqueries = []
+      items = from_clause.to_a
+
+      until items.empty?
+        item = items.shift
+        case item.node
+        when :range_subselect
+          subqueries << item.range_subselect.subquery
+        when :join_expr
+          items << item.join_expr.larg
+          items << item.join_expr.rarg
+        end
+      end
+
+      subqueries
+    end
 
     def conditions_from_join_clauses(from_clause)
       condition_items = []
