@@ -1,6 +1,11 @@
 module PgQuery
-  def self.parse(query)
-    result, stderr = parse_protobuf(query)
+  # Parses the given query, and returns a ParserResult
+  #
+  # Pass parser_options to change how the query is parsed, e.g. PgQuery::PARSE_TYPE_NAME to
+  # parse a type name, or PgQuery::PARSE_PLPGSQL_EXPR to parse a PL/pgSQL expression. These
+  # can be combined (with |) with the PgQuery::DISABLE_* flags to change parser settings.
+  def self.parse(query, parser_options: PARSE_DEFAULT)
+    result, stderr = parse_protobuf(query, parser_options: parser_options)
 
     begin
       result = if PgQuery::ParseResult.method(:decode).arity == 1
@@ -206,7 +211,7 @@ module PgQuery
               subselect_items.concat(item.merge_when_clause.target_list.to_ary)
               subselect_items.concat(item.merge_when_clause.values.to_ary)
             end
-            subselect_items.concat(statement.merge_stmt.returning_list.to_ary)
+            subselect_items.concat(statement.merge_stmt.returning_clause.exprs.to_ary) if statement.merge_stmt.returning_clause
 
             if statement.merge_stmt.with_clause
               record_cte_self_references!(statement.merge_stmt.with_clause)

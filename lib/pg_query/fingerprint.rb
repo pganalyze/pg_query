@@ -1,12 +1,9 @@
 require 'digest'
 
 module PgQuery
-  # Faster fingerprint method that is implemented inside the native C library
-  #
-  # See ParserResult#fingerprint for the supported options
-  def self.fingerprint(query, opts: FINGERPRINT_DEFAULT)
-    _raw_fingerprint(query, opts)
-  end
+  # PgQuery.fingerprint(query, parser_options: PgQuery::PARSE_DEFAULT, opts: PgQuery::FINGERPRINT_DEFAULT)
+  # is the faster equivalent of PgQuery.parse(query, parser_options: ...).fingerprint(opts: ...), and
+  # is implemented inside the native C library (see ext/pg_query/pg_query_ruby.c)
 
   class ParserResult
     # Fingerprint the parsed query
@@ -202,7 +199,7 @@ module PgQuery
       end
     end
 
-    def fingerprint_tree(hash, opts = PgQuery::FINGERPRINT_DEFAULT)
+    def fingerprint_tree(hash, opts)
       @tree.stmts.each do |node|
         hash.update 'RawStmt'
         fingerprint_node(node, hash, opts)

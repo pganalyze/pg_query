@@ -1803,6 +1803,17 @@ $BODY$
     expect(query.call_functions).to eq(['my_func'])
   end
 
+  it 'finds tables in the RETURNING clause of a MERGE statement' do
+    query = described_class.parse(<<-SQL)
+      MERGE INTO foo USING bar ON foo.a = bar.a
+      WHEN MATCHED THEN DELETE
+      RETURNING (SELECT x FROM baz)
+    SQL
+    expect(query.tables).to match_array(['foo', 'bar', 'baz'])
+    expect(query.dml_tables).to eq(['foo'])
+    expect(query.select_tables).to match_array(['bar', 'baz'])
+  end
+
   it 'does not confuse CTE names for tables when referenced from a MERGE' do
     query = described_class.parse(<<-SQL)
       WITH cte_a AS (SELECT a FROM bar)
@@ -2165,5 +2176,39 @@ $BODY$
         type: :ddl
       }
     ]
+  end
+
+  context 'with parser_options' do
+    it "parses a PL/pgSQL expression" do
+      query = described_class.parse("y + 1 FROM t", parser_options: PgQuery::PARSE_PLPGSQL_EXPR)
+      expect(query.tree.stmts.first.stmt.node).to eq :select_stmt
+      expect(query.tables).to eq ['t']
+    end
+
+    it "parses a PL/pgSQL assignment" do
+      query = described_class.parse("x := y + 1", parser_options: PgQuery::PARSE_PLPGSQL_ASSIGN1)
+      expect(query.tree.stmts.first.stmt.plassign_stmt.name).to eq 'x'
+    end
+
+    it "parses a type name" do
+      query = described_class.parse("character varying(32)", parser_options: PgQuery::PARSE_TYPE_NAME)
+      expect(query.tree.stmts.first.stmt.node).to eq :list
+    end
+
+    it "raises an error when the input does not match the parse mode" do
+      expect { described_class.parse("x := y + 1") }.to raise_error(PgQuery::ParseError)
+      expect { described_class.parse("SELECT 1", parser_options: PgQuery::PARSE_PLPGSQL_EXPR) }.to raise_error(PgQuery::ParseError)
+    end
+
+    it "respects parser setting flags" do
+      query = "SELECT 'a\\\\b'"
+      sval = ->(r) { r.tree.stmts.first.stmt.select_stmt.target_list.first.res_target.val.a_const.sval.sval }
+      expect(sval.call(described_class.parse(query))).to eq 'a\\\\b'
+      expect(sval.call(described_class.parse(query, parser_options: PgQuery::DISABLE_STANDARD_CONFORMING_STRINGS | PgQuery::DISABLE_ESCAPE_STRING_WARNING))).to eq 'a\\b'
+    end
+
+    it "rejects non-integer parser options" do
+      expect { described_class.parse("SELECT 1", parser_options: "x") }.to raise_error(TypeError)
+    end
   end
 end

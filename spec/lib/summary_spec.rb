@@ -30,6 +30,14 @@ describe PgQuery, '.summary' do
     expect(summary.statement_types).to eq []
   end
 
+  it 'accepts parser options' do
+    summary = described_class.summary('y + 1 FROM t WHERE a = 1', parser_options: PgQuery::PARSE_PLPGSQL_EXPR)
+
+    expect(summary.tables).to eq ['t']
+    expect(summary.statement_types).to eq ['SelectStmt']
+    expect { described_class.summary('y + 1 FROM t') }.to raise_error(PgQuery::ParseError)
+  end
+
   it 'returns the raw protobuf result' do
     summary = described_class.summary('SELECT * FROM test')
 

@@ -21,7 +21,7 @@ end
 def fingerprint_parts(qstr)
   hash = FingerprintTestHash.new
   q = PgQuery.parse(qstr)
-  q.send(:fingerprint_tree, hash)
+  q.send(:fingerprint_tree, hash, PgQuery::FINGERPRINT_DEFAULT)
   hash.parts
 end
 
@@ -155,6 +155,17 @@ describe PgQuery, "#fingerprint" do
       it format("returns expected hash value for '%s' with options %d", input, opts) do
         expect(PgQuery.fingerprint(input, opts: opts)).to eq expected
       end
+    end
+
+    it "accepts parser options" do
+      expr = "a + 1 FROM t WHERE b = 2"
+      expect(PgQuery.fingerprint(expr, parser_options: PgQuery::PARSE_PLPGSQL_EXPR)).to eq PgQuery.parse(expr, parser_options: PgQuery::PARSE_PLPGSQL_EXPR).fingerprint
+      expect(PgQuery.fingerprint(expr, parser_options: PgQuery::PARSE_PLPGSQL_EXPR, opts: PgQuery::FINGERPRINT_FULL_RELNAME)).to eq PgQuery.parse(expr, parser_options: PgQuery::PARSE_PLPGSQL_EXPR).fingerprint(opts: PgQuery::FINGERPRINT_FULL_RELNAME)
+      expect { PgQuery.fingerprint(expr) }.to raise_error(PgQuery::ParseError)
+    end
+
+    it "rejects unknown keyword arguments" do
+      expect { PgQuery.fingerprint("SELECT 1", bogus: 1) }.to raise_error(ArgumentError)
     end
   end
 

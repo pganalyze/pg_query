@@ -75,6 +75,30 @@ PgQuery.parse("SELECT 1")
 >
 ```
 
+#### Parser options
+
+By default, the input is parsed as one or more top-level SQL statements. Pass `parser_options:` with
+a different parse mode to parse something else, for example a PL/pgSQL expression or assignment
+(as found in the body of a PL/pgSQL function), or a type name:
+
+* `PgQuery::PARSE_DEFAULT`: Top-level SQL statements (the default)
+* `PgQuery::PARSE_TYPE_NAME`: A type name, e.g. `character varying(32)`
+* `PgQuery::PARSE_PLPGSQL_EXPR`: A PL/pgSQL expression, e.g. `price * quantity FROM order_items`
+* `PgQuery::PARSE_PLPGSQL_ASSIGN1` / `ASSIGN2` / `ASSIGN3`: A PL/pgSQL assignment, with a target
+  name of one, two or three parts (e.g. `x := 1`, `rec.x := 1`, `ns.rec.x := 1`)
+
+The parse mode can be combined (with `|`) with flags that change parser settings:
+`PgQuery::DISABLE_BACKSLASH_QUOTE`, `PgQuery::DISABLE_STANDARD_CONFORMING_STRINGS` and
+`PgQuery::DISABLE_ESCAPE_STRING_WARNING`.
+
+`parser_options:` is accepted by `PgQuery.parse`, `PgQuery.parse_protobuf`, `PgQuery.fingerprint` and `PgQuery.summary`.
+
+```ruby
+PgQuery.parse("price * quantity FROM order_items WHERE id = order_id", parser_options: PgQuery::PARSE_PLPGSQL_EXPR).tables
+
+=> ["order_items"]
+```
+
 ### Modifying a parsed query and turning it into SQL again
 
 This is a simple example for `deparse`, for more complex modification, use `walk!`.
@@ -183,6 +207,9 @@ PgQuery.parse("SELECT * FROM orders_2024_01").fingerprint(opts: PgQuery::FINGERP
 
 => "3cc2d1ca3f22c9bf"
 ```
+
+`PgQuery.fingerprint` also accepts `parser_options:` (see [Parser options](#parser-options)), e.g.
+`PgQuery.fingerprint("a + 1", parser_options: PgQuery::PARSE_PLPGSQL_EXPR)`.
 
 ### Scanning a query into tokens
 

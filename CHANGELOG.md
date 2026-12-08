@@ -24,6 +24,8 @@
     - Role names, `RENAME` targets and `NOTIFY` payloads are now ignored, and
       transaction options (e.g. isolation level) are now fingerprinted
     - This changes fingerprints for affected queries compared to 6.x releases
+  - Switch Protobuf implementation from protobuf-c to upb
+  - Overly deep queries now return a "stack depth limit exceeded" error instead of crashing
 * Add fingerprint options to `PgQuery.fingerprint` and `PgQuery::ParserResult#fingerprint`
   - Pass `opts:` with a combination of `PgQuery::FINGERPRINT_*` flags to change how
     relation references are fingerprinted
@@ -31,8 +33,12 @@
     (other fingerprinting changes in this release still apply)
   - Use `PgQuery::FINGERPRINT_FULL_RELNAME` to fingerprint the full relation name, instead
     of ignoring 2+ consecutive digits
-  - Switch Protobuf implementation from protobuf-c to upb
-  - Overly deep queries now return a "stack depth limit exceeded" error instead of crashing
+* Add parser options to `PgQuery.parse`, `PgQuery.parse_protobuf`, `PgQuery.fingerprint` and `PgQuery.summary`
+  - Pass `parser_options:` with a parse mode (e.g. `PgQuery::PARSE_TYPE_NAME` or
+    `PgQuery::PARSE_PLPGSQL_EXPR`) to parse something other than a top-level SQL statement
+  - Parser settings can be changed by combining the parse mode with `PgQuery::DISABLE_BACKSLASH_QUOTE`,
+    `PgQuery::DISABLE_STANDARD_CONFORMING_STRINGS` or `PgQuery::DISABLE_ESCAPE_STRING_WARNING`
+  - Defaults to `PgQuery::PARSE_DEFAULT`, so existing callers are unaffected
 * Add `#walk_subtree!` helper to tree walk from arbitrary child nodes
 * Fix `#tables` reporting a CTE as a table when a nested `WITH` redefines its name ([#360](https://github.com/pganalyze/pg_query/issues/360))
   - In `WITH a AS (WITH a AS (SELECT 1 FROM t) SELECT * FROM a) SELECT * FROM a`
