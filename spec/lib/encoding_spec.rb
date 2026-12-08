@@ -33,6 +33,6 @@ describe PgQuery do
     expect(described_class.parse_protobuf(query)[1].encoding).to eq Encoding::UTF_8
     expect(described_class._raw_scan(query)[1].encoding).to eq Encoding::UTF_8
     expect(described_class._raw_split_with_parser(query)[1].encoding).to eq Encoding::UTF_8
-    expect(described_class._raw_summary(query, -1)[1].encoding).to eq Encoding::UTF_8
+    expect(described_class._raw_summary(query, PgQuery::PARSE_DEFAULT, -1)[1].encoding).to eq Encoding::UTF_8
   end
 end
