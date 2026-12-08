@@ -9,8 +9,10 @@ module PgQuery
   # Note that truncation happens on the C side, and so the maximum length has
   # to be passed in ahead of time. summary(query, truncate_limit: 100).truncated_query
   # is the equivalent of parse(query).truncate(100).
-  def self.summary(query, truncate_limit: -1)
-    result, stderr = _raw_summary(query, truncate_limit)
+  #
+  # See PgQuery.parse for the supported parser_options.
+  def self.summary(query, parser_options: PARSE_DEFAULT, truncate_limit: -1)
+    result, stderr = _raw_summary(query, parser_options, truncate_limit)
 
     begin
       result = PgQuery::SummaryResult.decode(result)

@@ -10,15 +10,15 @@ void raise_ruby_scan_error(PgQueryScanResult result);
 void raise_ruby_split_error(PgQuerySplitResult result);
 void raise_ruby_summary_error(PgQuerySummaryParseResult result);
 
-VALUE pg_query_ruby_parse_protobuf(VALUE self, VALUE input);
+VALUE pg_query_ruby_parse_protobuf(int argc, VALUE *argv, VALUE self);
 VALUE pg_query_ruby_deparse_protobuf(VALUE self, VALUE input);
 VALUE pg_query_ruby_deparse_protobuf_opts(VALUE self, VALUE input, VALUE pretty_print, VALUE comments, VALUE indent_size, VALUE max_line_length, VALUE trailing_newline, VALUE commas_start_of_line);
 VALUE pg_query_ruby_deparse_comments_for_query(VALUE self, VALUE input);
 VALUE pg_query_ruby_normalize(VALUE self, VALUE input);
-VALUE pg_query_ruby_fingerprint(VALUE self, VALUE input);
+VALUE pg_query_ruby_fingerprint(int argc, VALUE *argv, VALUE self);
 VALUE pg_query_ruby_scan(VALUE self, VALUE input);
 VALUE pg_query_ruby_split_with_parser(VALUE self, VALUE input);
-VALUE pg_query_ruby_summary(VALUE self, VALUE input, VALUE truncate_limit);
+VALUE pg_query_ruby_summary(VALUE self, VALUE input, VALUE parser_options, VALUE truncate_limit);
 VALUE pg_query_ruby_hash_xxh3_64(VALUE self, VALUE input, VALUE seed);
 
 __attribute__((visibility ("default"))) void Init_pg_query(void)
@@ -27,19 +27,33 @@ __attribute__((visibility ("default"))) void Init_pg_query(void)
 
 	cPgQuery = rb_const_get(rb_cObject, rb_intern("PgQuery"));
 
-	rb_define_singleton_method(cPgQuery, "parse_protobuf", pg_query_ruby_parse_protobuf, 1);
+	rb_define_singleton_method(cPgQuery, "parse_protobuf", pg_query_ruby_parse_protobuf, -1);
 	rb_define_singleton_method(cPgQuery, "deparse_protobuf", pg_query_ruby_deparse_protobuf, 1);
 	rb_define_singleton_method(cPgQuery, "deparse_protobuf_opts", pg_query_ruby_deparse_protobuf_opts, 7);
 	rb_define_singleton_method(cPgQuery, "deparse_comments_for_query", pg_query_ruby_deparse_comments_for_query, 1);
 	rb_define_singleton_method(cPgQuery, "normalize", pg_query_ruby_normalize, 1);
-	rb_define_singleton_method(cPgQuery, "fingerprint", pg_query_ruby_fingerprint, 1);
+	rb_define_singleton_method(cPgQuery, "fingerprint", pg_query_ruby_fingerprint, -1);
 	rb_define_singleton_method(cPgQuery, "_raw_scan", pg_query_ruby_scan, 1);
 	rb_define_singleton_method(cPgQuery, "_raw_split_with_parser", pg_query_ruby_split_with_parser, 1);
-	rb_define_singleton_method(cPgQuery, "_raw_summary", pg_query_ruby_summary, 2);
+	rb_define_singleton_method(cPgQuery, "_raw_summary", pg_query_ruby_summary, 3);
 	rb_define_singleton_method(cPgQuery, "hash_xxh3_64", pg_query_ruby_hash_xxh3_64, 2);
 	rb_define_const(cPgQuery, "PG_VERSION", rb_str_new2(PG_VERSION));
 	rb_define_const(cPgQuery, "PG_MAJORVERSION", rb_str_new2(PG_MAJORVERSION));
 	rb_define_const(cPgQuery, "PG_VERSION_NUM", INT2NUM(PG_VERSION_NUM));
+	rb_define_const(cPgQuery, "PARSE_DEFAULT", INT2NUM(PG_QUERY_PARSE_DEFAULT));
+	rb_define_const(cPgQuery, "PARSE_TYPE_NAME", INT2NUM(PG_QUERY_PARSE_TYPE_NAME));
+	rb_define_const(cPgQuery, "PARSE_PLPGSQL_EXPR", INT2NUM(PG_QUERY_PARSE_PLPGSQL_EXPR));
+	rb_define_const(cPgQuery, "PARSE_PLPGSQL_ASSIGN1", INT2NUM(PG_QUERY_PARSE_PLPGSQL_ASSIGN1));
+	rb_define_const(cPgQuery, "PARSE_PLPGSQL_ASSIGN2", INT2NUM(PG_QUERY_PARSE_PLPGSQL_ASSIGN2));
+	rb_define_const(cPgQuery, "PARSE_PLPGSQL_ASSIGN3", INT2NUM(PG_QUERY_PARSE_PLPGSQL_ASSIGN3));
+	rb_define_const(cPgQuery, "DISABLE_BACKSLASH_QUOTE", INT2NUM(PG_QUERY_DISABLE_BACKSLASH_QUOTE));
+	rb_define_const(cPgQuery, "DISABLE_STANDARD_CONFORMING_STRINGS", INT2NUM(PG_QUERY_DISABLE_STANDARD_CONFORMING_STRINGS));
+	rb_define_const(cPgQuery, "DISABLE_ESCAPE_STRING_WARNING", INT2NUM(PG_QUERY_DISABLE_ESCAPE_STRING_WARNING));
+	rb_define_const(cPgQuery, "FINGERPRINT_DEFAULT", INT2NUM(PG_QUERY_FINGERPRINT_DEFAULT));
+	rb_define_const(cPgQuery, "FINGERPRINT_RANGEVAR_IGNORE_ALIASES", INT2NUM(PG_QUERY_FINGERPRINT_RANGEVAR_IGNORE_ALIASES));
+	rb_define_const(cPgQuery, "FINGERPRINT_RANGEVAR_INCLUDE_SCHEMA", INT2NUM(PG_QUERY_FINGERPRINT_RANGEVAR_INCLUDE_SCHEMA));
+	rb_define_const(cPgQuery, "FINGERPRINT_RANGEVAR_PG17_COMPAT", INT2NUM(PG_QUERY_FINGERPRINT_RANGEVAR_PG17_COMPAT));
+	rb_define_const(cPgQuery, "FINGERPRINT_FULL_RELNAME", INT2NUM(PG_QUERY_FINGERPRINT_FULL_RELNAME));
 }
 
 void raise_ruby_parse_error(PgQueryProtobufParseResult result)
@@ -186,12 +200,51 @@ void raise_ruby_summary_error(PgQuerySummaryParseResult result)
 	rb_exc_raise(rb_class_new_instance(4, args, cParseError));
 }
 
-VALUE pg_query_ruby_parse_protobuf(VALUE self, VALUE input)
+/*
+ * Reads the optional integer keyword arguments of a method (e.g. parser_options:),
+ * defaulting each to 0 when not passed.
+ */
+#define MAX_INT_KWARGS 2
+static void get_int_kwargs(VALUE kwargs, int count, const char **names, int *values)
 {
+	ID ids[MAX_INT_KWARGS];
+	VALUE vals[MAX_INT_KWARGS];
+
+	for (int i = 0; i < count; i++)
+	{
+		ids[i] = rb_intern(names[i]);
+		values[i] = 0;
+	}
+
+	if (NIL_P(kwargs))
+		return;
+
+	rb_get_kwargs(kwargs, ids, 0, count, vals);
+
+	for (int i = 0; i < count; i++)
+	{
+		if (vals[i] == Qundef)
+			continue;
+		Check_Type(vals[i], T_FIXNUM);
+		values[i] = NUM2INT(vals[i]);
+	}
+}
+
+/*
+ * PgQuery.parse_protobuf(query, parser_options: PgQuery::PARSE_DEFAULT)
+ */
+VALUE pg_query_ruby_parse_protobuf(int argc, VALUE *argv, VALUE self)
+{
+	VALUE input, kwargs;
+	const char *kwarg_names[] = {"parser_options"};
+	int kwarg_values[1];
+
+	rb_scan_args(argc, argv, "1:", &input, &kwargs);
 	Check_Type(input, T_STRING);
+	get_int_kwargs(kwargs, 1, kwarg_names, kwarg_values);
 
 	VALUE output;
-	PgQueryProtobufParseResult result = pg_query_parse_protobuf(StringValueCStr(input));
+	PgQueryProtobufParseResult result = pg_query_parse_protobuf_opts(StringValueCStr(input), kwarg_values[0]);
 
 	if (result.error) raise_ruby_parse_error(result);
 
@@ -320,12 +373,21 @@ VALUE pg_query_ruby_normalize(VALUE self, VALUE input)
 	return output;
 }
 
-VALUE pg_query_ruby_fingerprint(VALUE self, VALUE input)
+/*
+ * PgQuery.fingerprint(query, parser_options: PgQuery::PARSE_DEFAULT, opts: PgQuery::FINGERPRINT_DEFAULT)
+ */
+VALUE pg_query_ruby_fingerprint(int argc, VALUE *argv, VALUE self)
 {
+	VALUE input, kwargs;
+	const char *kwarg_names[] = {"parser_options", "opts"};
+	int kwarg_values[2];
+
+	rb_scan_args(argc, argv, "1:", &input, &kwargs);
 	Check_Type(input, T_STRING);
+	get_int_kwargs(kwargs, 2, kwarg_names, kwarg_values);
 
 	VALUE output;
-	PgQueryFingerprintResult result = pg_query_fingerprint(StringValueCStr(input));
+	PgQueryFingerprintResult result = pg_query_fingerprint_opts(StringValueCStr(input), kwarg_values[0], kwarg_values[1]);
 
 	if (result.error) raise_ruby_fingerprint_error(result);
 
@@ -388,13 +450,14 @@ VALUE pg_query_ruby_split_with_parser(VALUE self, VALUE input)
 	return output;
 }
 
-VALUE pg_query_ruby_summary(VALUE self, VALUE input, VALUE truncate_limit)
+VALUE pg_query_ruby_summary(VALUE self, VALUE input, VALUE parser_options, VALUE truncate_limit)
 {
 	Check_Type(input, T_STRING);
+	Check_Type(parser_options, T_FIXNUM);
 	Check_Type(truncate_limit, T_FIXNUM);
 
 	VALUE output;
-	PgQuerySummaryParseResult result = pg_query_summary(StringValueCStr(input), 0, NUM2INT(truncate_limit));
+	PgQuerySummaryParseResult result = pg_query_summary(StringValueCStr(input), NUM2INT(parser_options), NUM2INT(truncate_limit));
 
 	if (result.error) raise_ruby_summary_error(result);
 
