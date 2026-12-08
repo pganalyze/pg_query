@@ -198,7 +198,7 @@ VALUE pg_query_ruby_parse_protobuf(VALUE self, VALUE input)
 	output = rb_ary_new();
 
 	rb_ary_push(output, rb_str_new(result.parse_tree.data, result.parse_tree.len));
-	rb_ary_push(output, rb_str_new2(result.stderr_buffer));
+	rb_ary_push(output, rb_utf8_str_new_cstr(result.stderr_buffer));
 
 	pg_query_free_protobuf_parse_result(result);
 
@@ -352,7 +352,7 @@ VALUE pg_query_ruby_scan(VALUE self, VALUE input)
 	output = rb_ary_new();
 
 	rb_ary_push(output, rb_str_new(result.pbuf.data, result.pbuf.len));
-	rb_ary_push(output, rb_str_new2(result.stderr_buffer));
+	rb_ary_push(output, rb_utf8_str_new_cstr(result.stderr_buffer));
 
 	pg_query_free_scan_result(result);
 
@@ -381,7 +381,7 @@ VALUE pg_query_ruby_split_with_parser(VALUE self, VALUE input)
 	}
 
 	rb_ary_push(output, stmts);
-	rb_ary_push(output, rb_str_new2(result.stderr_buffer));
+	rb_ary_push(output, rb_utf8_str_new_cstr(result.stderr_buffer));
 
 	pg_query_free_split_result(result);
 
@@ -401,7 +401,7 @@ VALUE pg_query_ruby_summary(VALUE self, VALUE input, VALUE truncate_limit)
 	output = rb_ary_new();
 
 	rb_ary_push(output, rb_str_new(result.summary.data, result.summary.len));
-	rb_ary_push(output, rb_str_new2(result.stderr_buffer));
+	rb_ary_push(output, rb_utf8_str_new_cstr(result.stderr_buffer));
 
 	pg_query_free_summary_parse_result(result);
 
