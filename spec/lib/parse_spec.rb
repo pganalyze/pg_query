@@ -1791,6 +1791,31 @@ $BODY$
     expect(query.select_tables).to match_array(['bar', 'baz'])
   end
 
+  it 'finds tables inside of LIMIT and OFFSET clauses' do
+    query = described_class.parse(<<-SQL)
+      SELECT a FROM foo OFFSET (SELECT b FROM bar) LIMIT (SELECT c FROM baz)
+    SQL
+    expect(query.tables).to match_array(['foo', 'bar', 'baz'])
+    expect(query.select_tables).to match_array(['foo', 'bar', 'baz'])
+  end
+
+  it 'finds tables inside of a named window definition' do
+    query = described_class.parse(<<-SQL)
+      SELECT count(*) OVER w FROM foo
+      WINDOW w AS (PARTITION BY (SELECT a FROM part) ORDER BY (SELECT b FROM ord))
+    SQL
+    expect(query.tables).to match_array(['foo', 'part', 'ord'])
+    expect(query.select_tables).to match_array(['foo', 'part', 'ord'])
+  end
+
+  it 'finds tables inside of a DISTINCT ON clause' do
+    query = described_class.parse(<<-SQL)
+      SELECT DISTINCT ON ((SELECT a FROM dist)) b FROM foo
+    SQL
+    expect(query.tables).to match_array(['foo', 'dist'])
+    expect(query.select_tables).to match_array(['foo', 'dist'])
+  end
+
   it 'finds tables and functions in a MERGE statement' do
     query = described_class.parse(<<-SQL)
       MERGE INTO foo USING (SELECT a FROM bar) s ON foo.a = s.a
@@ -1848,6 +1873,16 @@ $BODY$
     expect(query.tables).to eq(['foo'])
     expect(query.dml_tables).to eq(['foo'])
     expect(query.select_tables).to eq([])
+    expect(query.cte_names).to eq(['cte_a'])
+  end
+
+  it 'does not confuse CTE names for tables when referenced from a LIMIT clause' do
+    query = described_class.parse(<<-SQL)
+      WITH cte_a AS (SELECT 1 AS x)
+      SELECT a FROM foo LIMIT (SELECT x FROM cte_a)
+    SQL
+    expect(query.tables).to eq(['foo'])
+    expect(query.select_tables).to eq(['foo'])
     expect(query.cte_names).to eq(['cte_a'])
   end
 
