@@ -142,6 +142,10 @@ module PgQuery
             subselect_items.concat(statement.select_stmt.group_clause.to_ary)
             subselect_items << statement.select_stmt.having_clause if statement.select_stmt.having_clause
             subselect_items.concat(statement.select_stmt.values_lists.to_ary)
+            subselect_items.concat(statement.select_stmt.distinct_clause.to_ary)
+            subselect_items.concat(statement.select_stmt.window_clause.to_ary)
+            subselect_items << statement.select_stmt.limit_offset if statement.select_stmt.limit_offset
+            subselect_items << statement.select_stmt.limit_count if statement.select_stmt.limit_count
 
             case statement.select_stmt.op
             when :SETOP_NONE
