@@ -54,6 +54,14 @@ describe PgQuery, '.summary' do
     expect(summary.aliases).to eq('x' => 'test')
   end
 
+  it 'reports quoted identifiers without the quoting' do
+    summary = described_class.summary('SELECT * FROM "user" AS u WHERE u.id = 1')
+
+    expect(summary.tables).to eq ['user']
+    expect(summary.aliases).to eq('u' => 'user')
+    expect(summary.filter_columns).to eq [['user', 'id']]
+  end
+
   it 'finds tables in nested sub-selects' do
     summary = described_class.summary('SELECT * FROM test WHERE col1 = (SELECT col2 FROM test2 WHERE col3 = 123)')
 
@@ -299,6 +307,8 @@ describe PgQuery, '.summary' do
   describe 'compatibility with .parse' do
     queries = [
       'SELECT * FROM test AS x WHERE a = 1',
+      'SELECT * FROM "user" AS u WHERE u.id = 1',
+      'SELECT * FROM public."MyTable"',
       'SELECT memory_total_bytes, (memory_swap_total_bytes - memory_swap_free_bytes) AS swap, ' \
       'date_part($0, s.collected_at) AS collected_at FROM snapshots s JOIN system_snapshots ON (snapshot_id = s.id) ' \
       'WHERE s.database_id = $0 AND s.collected_at BETWEEN $0 AND $0 ORDER BY collected_at',
