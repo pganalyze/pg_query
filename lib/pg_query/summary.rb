@@ -90,13 +90,13 @@ module PgQuery
     end
 
     def aliases
-      @aliases ||= @protobuf.aliases.to_h
+      @aliases ||= @protobuf.aliases.to_h.transform_values { |table| unquote_identifiers(table) }
     end
 
     def tables_with_details
       @tables_with_details ||= @protobuf.tables.map do |table|
         {
-          name: table.name,
+          name: [table.schema_name, table.table_name].reject(&:empty?).join('.'),
           type: context_to_type(table.context),
           schemaname: (table.schema_name unless table.schema_name.empty?),
           relname: table.table_name
@@ -142,6 +142,15 @@ module PgQuery
 
     def context_to_type(context)
       CONTEXT_TYPES[context]
+    end
+
+    # The summary builds the table name and the alias values with Postgres'
+    # quote_identifier, so a relation that is a reserved keyword or is not all
+    # lowercase arrives quoted ("user", public."MyTable"), whereas ParserResult
+    # reports the raw identifiers. Tables carry their parts separately, aliases
+    # only carry the combined name.
+    def unquote_identifiers(name)
+      name.gsub(/"((?:[^"]|"")*)"/) { Regexp.last_match(1).gsub('""', '"') }
     end
   end
 end
