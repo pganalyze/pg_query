@@ -1917,6 +1917,18 @@ $BODY$
     expect(query.select_tables).to eq(['t1', 't2'])
   end
 
+  it 'finds tables and functions on the left-hand side of IN (subquery)' do
+    query = described_class.parse(<<-SQL)
+      SELECT col1 FROM t1 WHERE (SELECT col2 FROM t2 LIMIT 1) IN (SELECT col3 FROM t3) AND f1(col4) = ANY (SELECT col5 FROM t4);
+    SQL
+    expect(query.tables).to match_array(['t1', 't2', 't3', 't4'])
+    expect(query.select_tables).to match_array(['t1', 't2', 't3', 't4'])
+    expect(query.dml_tables).to eq([])
+    expect(query.ddl_tables).to eq([])
+    expect(query.ddl_functions).to eq []
+    expect(query.call_functions).to eq ['f1']
+  end
+
   describe 'parsing INSERT' do
     it 'finds the table inserted into' do
       query = described_class.parse(<<-SQL)
