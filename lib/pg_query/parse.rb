@@ -341,6 +341,7 @@ module PgQuery
           when :res_target
             subselect_items << next_item.res_target.val
           when :sub_link
+            subselect_items << next_item.sub_link.testexpr if next_item.sub_link.testexpr
             statements << next_item.sub_link.subselect
           when :func_call
             # See also CALL below
