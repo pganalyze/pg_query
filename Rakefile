@@ -41,17 +41,20 @@ task :update_source do
         target_file.write(read_file.read)
       end
     end
-
-    checksum = Digest::SHA256.hexdigest(File.read(filename))
-
-    if checksum != LIB_PG_QUERY_SHA256SUM
-      raise "SHA256 of #{filename} does not match: got #{checksum}, expected #{LIB_PG_QUERY_SHA256SUM}"
-    end
   end
 
-  unless Dir.exist?(libdir)
-    system("tar -xzf #{filename} -C #{workdir}") || raise('ERROR')
+  # Check the pin on every run, over the file's bytes, before anything is
+  # extracted from it, and always extract, so the tree we vendor comes from
+  # the archive we just verified.
+  checksum = Digest::SHA256.hexdigest(File.binread(filename))
+
+  if checksum != LIB_PG_QUERY_SHA256SUM
+    FileUtils.rm_f filename
+    raise "SHA256 of #{filename} does not match: got #{checksum}, expected #{LIB_PG_QUERY_SHA256SUM}"
   end
+
+  FileUtils.rm_rf libdir
+  system("tar -xzf #{filename} -C #{workdir}") || raise('ERROR')
 
   # Backup important files from ext dir
   system("rm -fr #{extbakdir}")
