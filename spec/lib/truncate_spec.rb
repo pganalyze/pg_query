@@ -55,4 +55,9 @@ describe PgQuery, '#truncate' do
     query = 'GRANT SELECT (abc, def, ghj) ON TABLE t1 TO r1'
     expect(described_class.parse(query).truncate(35)).to eq 'GRANT select (abc, def, ghj) ON ...'
   end
+
+  it 'handles deeply nested queries' do
+    query = 'SELECT ' + ('a(' * 100) + 'b' + (')' * 100)
+    expect(described_class.parse(query).truncate(20)).to eq 'SELECT ...'
+  end
 end
