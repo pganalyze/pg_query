@@ -41,8 +41,17 @@ module PgQuery
       @functions = nil
     end
 
+    # Protobuf's default recursion limit is below the nesting depth the parser
+    # accepts, so raise it the way PgQuery.parse and PgQuery.deparse do - otherwise
+    # copying the tree of a deeply nested query fails.
     def dup_tree
-      ParseResult.decode(ParseResult.encode(@tree))
+      if ParseResult.method(:encode).arity == 1
+        ParseResult.decode(ParseResult.encode(@tree))
+      elsif ParseResult.method(:encode).arity == -1
+        ParseResult.decode(ParseResult.encode(@tree, recursion_limit: 1_000), recursion_limit: 1_000)
+      else
+        raise ArgumentError, 'Unsupported protobuf Ruby API'
+      end
     end
 
     def tables
