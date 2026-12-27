@@ -14,6 +14,20 @@ describe PgQuery, '#filter_columns' do
     expect(filter_columns('SELECT * FROM x WHERE x.y = $1 AND x.z = 1')).to eq [['x', 'y'], ['x', 'z']]
   end
 
+  it 'keeps the schema of schema-qualified names' do
+    query = 'SELECT * FROM secret.users WHERE secret.users.ssn = $1'
+    expect(PgQuery.parse(query).tables).to eq ['secret.users']
+    expect(filter_columns(query)).to eq [['secret.users', 'ssn']]
+  end
+
+  it 'leaves out the catalog of catalog-qualified names' do
+    expect(filter_columns('SELECT * FROM a.b WHERE pgdb.a.b.c = 1')).to eq [['a.b', 'c']]
+  end
+
+  it 'ignores star fields' do
+    expect(filter_columns('SELECT * FROM x WHERE (x.*) IS NULL')).to eq []
+  end
+
   it 'traverses into CTEs' do
     query = 'WITH a AS (SELECT * FROM x WHERE x.y = $1 AND x.z = 1) SELECT * FROM a WHERE b = 5'
     expect(filter_columns(query)).to match_array [['x', 'y'], ['x', 'z'], [nil, 'b']]
