@@ -69,8 +69,15 @@ module PgQuery
           when :row_expr
             condition_items += next_item.row_expr.args
           when :column_ref
-            column, table = next_item.column_ref.fields.map { |f| f.string.sval }.reverse
-            filter_columns << [@aliases[table] || table, column]
+            fields = next_item.column_ref.fields
+            # Only the column itself can be a star (t.*), and that leaves no column to report
+            if fields.last.node == :string
+              # A reference is [[catalog.]schema.]table.column, and #tables leaves the catalog
+              # out, so keep the last two qualifiers to report the name #tables reports
+              table = fields[0..-2].last(2).map { |f| f.string.sval }.join('.')
+              table = nil if table.empty?
+              filter_columns << [@aliases[table] || table, fields.last.string.sval]
+            end
           when :null_test
             condition_items << next_item.null_test.arg
           when :boolean_test
